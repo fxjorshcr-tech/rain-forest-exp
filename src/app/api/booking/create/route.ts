@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getTourBySlug } from "@/data/tours";
+import { CHECKOUT_GRACE_MINUTES, isDepartureBookable } from "@/lib/bookingTime";
 
 const TILOPAY_BASE_URL = "https://app.tilopay.com/api/v1/";
 const ALLOWED_ORIGINS = [
@@ -63,6 +64,23 @@ export async function POST(request: Request) {
     if (!tourSlug || !date || !time || !firstName || !lastName || !email) {
       return NextResponse.json(
         { error: "Missing required booking fields" },
+        { status: 400 }
+      );
+    }
+
+    // The form already hides departures that are past or about to start; this
+    // covers stale pages and requests that don't come from the form.
+    if (
+      typeof date !== "string" ||
+      typeof time !== "string" ||
+      !isDepartureBookable(date, time, new Date(), CHECKOUT_GRACE_MINUTES)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This departure can no longer be booked online. Please choose another date or time, or message us on WhatsApp.",
+          code: "departure_closed",
+        },
         { status: 400 }
       );
     }

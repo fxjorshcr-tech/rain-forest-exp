@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Shield, Clock, Users, Check, CalendarDays, ChevronLeft, ChevronRight, CreditCard, User, Mail, Phone, Globe } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import { es as esLocale } from "date-fns/locale/es";
 import type { Tour } from "@/data/tours";
 import { useLanguage } from "@/i18n/context";
+import {
+  MIN_BOOKING_LEAD_HOURS,
+  costaRicaDate,
+  isDepartureBookable,
+  toIsoDate,
+} from "@/lib/bookingTime";
 
 const COUNTRIES = [
   "United States", "Canada", "Costa Rica", "Mexico", "Guatemala", "Panama",
@@ -15,27 +21,14 @@ const COUNTRIES = [
   "China", "India", "Israel", "South Africa", "Other",
 ];
 
-// Tours run in Costa Rica, so the first bookable day is today's date there,
-// whatever timezone the visitor's device is in.
-function getTodayInCostaRica(): Date {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Costa_Rica",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value);
-  return new Date(part("year"), part("month") - 1, part("day"));
-}
-
 export default function BookingForm({ tour }: { tour: Tour }) {
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   // Resolved in the browser only: the page HTML is cached and rendered in UTC,
   // so a date computed on the server can be stale and leave valid days disabled.
-  const [today, setToday] = useState<Date | null>(null);
+  // Refreshed every minute so departures close while the page stays open.
+  const [now, setNow] = useState<Date | null>(null);
   const [month, setMonth] = useState<Date | undefined>();
   const startTimes = tour.startTimes ?? [];
   const [time, setTime] = useState(startTimes[0] ?? "");
@@ -60,21 +53,37 @@ export default function BookingForm({ tour }: { tour: Tour }) {
       })
     : "";
 
-  // Built from local date parts: toISOString() converts to UTC and shifts the
-  // day back for visitors in timezones ahead of UTC.
-  const isoDate = selectedDate
-    ? [
-        selectedDate.getFullYear(),
-        String(selectedDate.getMonth() + 1).padStart(2, "0"),
-        String(selectedDate.getDate()).padStart(2, "0"),
-      ].join("-")
-    : "";
+  const isoDate = selectedDate ? toIsoDate(selectedDate) : "";
 
   useEffect(() => {
-    const now = getTodayInCostaRica();
-    setToday(now);
-    setMonth(now);
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
   }, []);
+
+  // Tours run in Costa Rica, so the first bookable day is today's date there,
+  // whatever timezone the visitor's device is in.
+  const todayIso = now ? costaRicaDate(now) : null;
+  const today = useMemo(() => {
+    if (!todayIso) return null;
+    const [year, monthNumber, day] = todayIso.split("-").map(Number);
+    return new Date(year, monthNumber - 1, day);
+  }, [todayIso]);
+
+  // Departures on a given day that are still far enough ahead to book online.
+  const openTimes = (date: Date) =>
+    startTimes.filter((st) =>
+      isDepartureBookable(toIsoDate(date), st, now ?? new Date())
+    );
+  const isDayOpen = (date: Date) =>
+    startTimes.length === 0 || openTimes(date).length > 0;
+  const isTimeOpen = (st: string) =>
+    !selectedDate || openTimes(selectedDate).includes(st);
+
+  const canContinue =
+    !!selectedDate && (startTimes.length === 0 || isTimeOpen(time));
+  // Same-day visitors are the ones who run into a closed departure.
+  const showLastMinuteNote = !!today && openTimes(today).length < startTimes.length;
 
   const handlePayment = async () => {
     setIsProcessing(true);
@@ -107,7 +116,11 @@ export default function BookingForm({ tour }: { tour: Tour }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || data.error) {
-        setPaymentError(data.error || t.booking.paymentError);
+        setPaymentError(
+          data.code === "departure_closed"
+            ? t.booking.departureClosed
+            : data.error || t.booking.paymentError
+        );
         setIsProcessing(false);
         return;
       }
@@ -190,14 +203,18 @@ export default function BookingForm({ tour }: { tour: Tour }) {
                   selected={selectedDate}
                   onSelect={(date) => {
                     setSelectedDate(date);
+                    if (!date) return;
                     // Picking a day that belongs to the next month jumps there.
-                    if (date) setMonth(date);
+                    setMonth(date);
+                    // Keep the chosen departure valid for the new day.
+                    const open = openTimes(date);
+                    if (open.length > 0 && !open.includes(time)) setTime(open[0]);
                   }}
-                  month={month}
+                  month={month ?? today}
                   onMonthChange={setMonth}
                   startMonth={today}
                   today={today}
-                  disabled={{ before: today }}
+                  disabled={[{ before: today }, (date) => !isDayOpen(date)]}
                   showOutsideDays
                   locale={locale === "es" ? esLocale : undefined}
                   classNames={{
@@ -256,20 +273,44 @@ export default function BookingForm({ tour }: { tour: Tour }) {
                 {t.booking.startTime}
               </label>
               <div className="flex flex-wrap gap-2">
-                {startTimes.map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setTime(st)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-                      time === st
-                        ? "bg-forest-700 text-white shadow-md shadow-forest-700/20"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
+                {startTimes.map((st) => {
+                  const open = isTimeOpen(st);
+                  return (
+                    <button
+                      key={st}
+                      onClick={() => setTime(st)}
+                      disabled={!open}
+                      className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                        !open
+                          ? "bg-gray-50 text-gray-300 line-through cursor-not-allowed"
+                          : time === st
+                            ? "bg-forest-700 text-white shadow-md shadow-forest-700/20 cursor-pointer"
+                            : "bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
               </div>
+              {showLastMinuteNote && (
+                <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+                  {t.booking.lastMinuteNote.replace(
+                    "{hours}",
+                    String(MIN_BOOKING_LEAD_HOURS)
+                  )}{" "}
+                  <a
+                    href={`https://wa.me/50685104507?text=${encodeURIComponent(
+                      `${t.booking.whatsappMsg} ${tour.title}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-forest-700 hover:text-forest-800 underline"
+                  >
+                    {t.booking.lastMinuteCta}
+                  </a>
+                </p>
+              )}
             </div>
 
             {/* Adults */}
@@ -334,9 +375,9 @@ export default function BookingForm({ tour }: { tour: Tour }) {
               </div>
               <button
                 onClick={() => {
-                  if (selectedDate) setStep(2);
+                  if (canContinue) setStep(2);
                 }}
-                disabled={!selectedDate}
+                disabled={!canContinue}
                 className="w-full bg-forest-700 hover:bg-forest-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white py-4 rounded-xl text-base font-semibold transition-all hover:shadow-lg hover:shadow-forest-600/20 cursor-pointer"
               >
                 {t.booking.continueTo}

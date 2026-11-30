@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shield, Clock, Users, Check, CalendarDays, ChevronLeft, ChevronRight, CreditCard, User, Mail, Phone, Globe } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import { es as esLocale } from "date-fns/locale/es";
@@ -15,10 +15,28 @@ const COUNTRIES = [
   "China", "India", "Israel", "South Africa", "Other",
 ];
 
+// Tours run in Costa Rica, so the first bookable day is today's date there,
+// whatever timezone the visitor's device is in.
+function getTodayInCostaRica(): Date {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Costa_Rica",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return new Date(part("year"), part("month") - 1, part("day"));
+}
+
 export default function BookingForm({ tour }: { tour: Tour }) {
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  // Resolved in the browser only: the page HTML is cached and rendered in UTC,
+  // so a date computed on the server can be stale and leave valid days disabled.
+  const [today, setToday] = useState<Date | null>(null);
+  const [month, setMonth] = useState<Date | undefined>();
   const startTimes = tour.startTimes ?? [];
   const [time, setTime] = useState(startTimes[0] ?? "");
   const [firstName, setFirstName] = useState("");
@@ -42,7 +60,21 @@ export default function BookingForm({ tour }: { tour: Tour }) {
       })
     : "";
 
-  const isoDate = selectedDate ? selectedDate.toISOString().split("T")[0] : "";
+  // Built from local date parts: toISOString() converts to UTC and shifts the
+  // day back for visitors in timezones ahead of UTC.
+  const isoDate = selectedDate
+    ? [
+        selectedDate.getFullYear(),
+        String(selectedDate.getMonth() + 1).padStart(2, "0"),
+        String(selectedDate.getDate()).padStart(2, "0"),
+      ].join("-")
+    : "";
+
+  useEffect(() => {
+    const now = getTodayInCostaRica();
+    setToday(now);
+    setMonth(now);
+  }, []);
 
   const handlePayment = async () => {
     setIsProcessing(true);
@@ -94,9 +126,6 @@ export default function BookingForm({ tour }: { tour: Tour }) {
       setIsProcessing(false);
     }
   };
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
 
   const trustSignals = [t.booking.freeCancellation, t.booking.instantConfirmation, t.booking.secureBooking];
 
@@ -154,35 +183,50 @@ export default function BookingForm({ tour }: { tour: Tour }) {
                 <CalendarDays size={16} className="text-forest-600" />
                 {t.booking.selectDate}
               </label>
-              <div className="flex justify-center">
+              <div className="flex justify-center min-h-[252px]">
+                {today && (
                 <DayPicker
                   mode="single"
                   selected={selectedDate}
-                  onSelect={setSelectedDate}
+                  onSelect={(date) => {
+                    setSelectedDate(date);
+                    // Picking a day that belongs to the next month jumps there.
+                    if (date) setMonth(date);
+                  }}
+                  month={month}
+                  onMonthChange={setMonth}
+                  startMonth={today}
+                  today={today}
                   disabled={{ before: today }}
                   showOutsideDays
                   locale={locale === "es" ? esLocale : undefined}
                   classNames={{
                     root: "w-full",
-                    months: "w-full",
+                    // `relative` anchors the month arrows to the calendar itself;
+                    // without it they attach to the sticky card and end up on its header.
+                    months: "w-full relative",
                     month: "w-full",
-                    month_caption: "flex justify-center items-center mb-2",
-                    caption_label: "text-sm font-semibold text-gray-900",
-                    nav: "flex items-center justify-between absolute inset-x-0 top-0 px-1",
-                    button_previous: "p-1.5 rounded-lg hover:bg-gray-100 text-gray-600 transition-colors cursor-pointer",
-                    button_next: "p-1.5 rounded-lg hover:bg-gray-100 text-gray-600 transition-colors cursor-pointer",
+                    month_caption: "flex justify-center items-center h-9 mb-2",
+                    caption_label: "text-sm font-semibold text-gray-900 capitalize",
+                    nav: "flex items-center justify-between absolute inset-x-0 top-0 h-9",
+                    button_previous:
+                      "w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 transition-colors cursor-pointer hover:bg-forest-50 hover:text-forest-700 aria-disabled:opacity-30 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-gray-700",
+                    button_next:
+                      "w-9 h-9 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 transition-colors cursor-pointer hover:bg-forest-50 hover:text-forest-700 aria-disabled:opacity-30 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-gray-700",
                     weekdays: "grid grid-cols-7 mb-1",
                     weekday: "text-xs font-medium text-gray-400 text-center py-1",
                     weeks: "w-full",
                     week: "grid grid-cols-7",
                     day: "text-center p-0",
                     day_button:
-                      "w-9 h-9 mx-auto text-sm rounded-lg transition-all hover:bg-forest-50 hover:text-forest-700 font-medium cursor-pointer",
+                      "w-9 h-9 mx-auto text-sm rounded-lg transition-all font-medium enabled:cursor-pointer enabled:hover:bg-forest-50 enabled:hover:text-forest-700 disabled:cursor-not-allowed",
+                    // Styled on the button so its hover colors can't hide the
+                    // number of the selected day.
                     selected:
-                      "!bg-forest-700 !text-white !rounded-lg !hover:bg-forest-600",
+                      "[&>button]:!bg-forest-700 [&>button]:!text-white [&>button]:hover:!bg-forest-800",
                     today: "font-bold text-forest-700",
-                    outside: "text-gray-300",
-                    disabled: "text-gray-200 cursor-not-allowed hover:bg-transparent",
+                    outside: "text-gray-500",
+                    disabled: "!text-gray-200",
                     month_grid: "w-full relative",
                   }}
                   components={{
@@ -194,6 +238,7 @@ export default function BookingForm({ tour }: { tour: Tour }) {
                       ),
                   }}
                 />
+                )}
               </div>
               {selectedDate && (
                 <div className="mt-2 text-center">

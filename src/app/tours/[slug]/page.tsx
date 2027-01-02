@@ -77,13 +77,9 @@ function TourJsonLd({ tour }: { tour: { slug: string; title: string; description
         name: h,
       })),
     },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "5.0",
-      reviewCount: "150",
-      bestRating: "5",
-      worstRating: "1",
-    },
+    // No aggregateRating here: the business rating is already declared once,
+    // site-wide, in JsonLd.tsx. Repeating it on the tour made Google report
+    // "Review has multiple aggregate ratings" for these pages.
   };
 
   return (

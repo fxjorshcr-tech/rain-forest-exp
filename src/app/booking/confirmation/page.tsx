@@ -11,6 +11,7 @@ import {
   Users,
   User,
   ArrowLeft,
+  MapPin,
   TreePine,
   CreditCard,
 } from "lucide-react";
@@ -33,6 +34,7 @@ function ConfirmationContent() {
   const firstName = searchParams.get("firstName") || "";
   const lastName = searchParams.get("lastName") || "";
   const tourSlug = searchParams.get("tourSlug") || "";
+  const pickup = searchParams.get("pickup") || "";
 
   const childrenNum = parseInt(children);
 
@@ -139,6 +141,15 @@ function ConfirmationContent() {
                     {childrenNum > 0 && `, ${children} ${ct.children}`}
                   </span>
                 </div>
+                {pickup && (
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="flex items-center gap-2 text-gray-600 flex-shrink-0">
+                      <MapPin size={16} />
+                      {ct.pickup}
+                    </span>
+                    <span className="font-semibold text-gray-900 text-right break-words min-w-0">{pickup}</span>
+                  </div>
+                )}
                 <div className="border-t border-forest-200 pt-3 flex items-center justify-between">
                   <span className="font-semibold text-gray-900">{ct.total}</span>
                   <span className="text-2xl font-bold text-forest-700">${total}</span>
@@ -168,7 +179,7 @@ function ConfirmationContent() {
             {/* Contact */}
             <div className="text-center text-sm text-gray-500">
               <p>{ct.questions}</p>
-              <div className="flex justify-center gap-4 mt-2">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-4 mt-2">
                 <a href="https://wa.me/50685104507" className="text-forest-600 hover:text-forest-700 font-medium">
                   WhatsApp: +506 8510-4507
                 </a>

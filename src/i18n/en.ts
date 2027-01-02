@@ -171,6 +171,9 @@ export const en = {
     countryPlaceholder: "Select your country",
     phone: "Phone Number",
     phonePlaceholder: "+1 234 567 890",
+    pickupLocation: "Pickup Location",
+    pickupPlaceholder: "Hotel, Airbnb or address in La Fortuna",
+    pickupNote: "We'll contact you to confirm your pickup time. Please keep an eye on your WhatsApp and email.",
     payNow: "Pay Now",
     processing: "Processing...",
     paymentError: "There was an error processing your payment. Please try again.",
@@ -213,7 +216,7 @@ export const en = {
     country: "Country",
     whatNext: "What Happens Next?",
     step1: "You'll receive a confirmation email with all the details.",
-    step2: "We'll pick you up from your hotel at the scheduled time.",
+    step2: "We'll contact you by WhatsApp or email to confirm your pickup time. Please keep an eye on your phone.",
     step3: "Bring comfortable clothes, insect repellent, and your sense of adventure!",
     questions: "Have questions? Contact us:",
     backToHome: "Back to Home",
@@ -224,6 +227,7 @@ export const en = {
     paymentFailedMsg: "Your payment was not completed. Please try again or contact us for assistance.",
     tryAgain: "Try Again",
     orderNumber: "Order Number",
+    pickup: "Pickup",
   },
 
   // Contact section / page

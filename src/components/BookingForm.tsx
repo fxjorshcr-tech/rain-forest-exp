@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Shield, Clock, Users, Check, CalendarDays, ChevronLeft, ChevronRight, CreditCard, User, Mail, Phone, Globe } from "lucide-react";
+import { Shield, Clock, Users, Check, CalendarDays, ChevronLeft, ChevronRight, CreditCard, User, Mail, Phone, Globe, MapPin } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import { es as esLocale } from "date-fns/locale/es";
 import type { Tour } from "@/data/tours";
@@ -37,6 +37,7 @@ export default function BookingForm({ tour }: { tour: Tour }) {
   const [email, setEmail] = useState("");
   const [country, setCountry] = useState("");
   const [phone, setPhone] = useState("");
+  const [pickup, setPickup] = useState("");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState("");
@@ -107,6 +108,7 @@ export default function BookingForm({ tour }: { tour: Tour }) {
           email,
           country,
           phone,
+          pickupLocation: pickup.trim(),
           locale,
           pricePerAdult: tour.price,
           pricePerChild: Math.round(tour.price * 0.5),
@@ -142,7 +144,7 @@ export default function BookingForm({ tour }: { tour: Tour }) {
 
   const trustSignals = [t.booking.freeCancellation, t.booking.instantConfirmation, t.booking.secureBooking];
 
-  const isStep2Valid = firstName.trim() && lastName.trim() && email.trim() && country && phone.trim();
+  const isStep2Valid = firstName.trim() && lastName.trim() && email.trim() && country && phone.trim() && pickup.trim();
 
   return (
     <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto">
@@ -485,6 +487,27 @@ export default function BookingForm({ tour }: { tour: Tour }) {
               />
             </div>
 
+            {/* Pickup location */}
+            <div>
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1.5">
+                <MapPin size={14} className="text-forest-600" />
+                {t.booking.pickupLocation}
+              </label>
+              <input
+                type="text"
+                value={pickup}
+                onChange={(e) => setPickup(e.target.value)}
+                placeholder={t.booking.pickupPlaceholder}
+                maxLength={200}
+                autoComplete="off"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-forest-500 focus:ring-2 focus:ring-forest-500/20 outline-none text-sm text-gray-900 placeholder:text-gray-400"
+              />
+              <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                <Clock size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                {t.booking.pickupNote}
+              </p>
+            </div>
+
             <div className="space-y-3">
               <button
                 onClick={() => setStep(3)}
@@ -546,7 +569,15 @@ export default function BookingForm({ tour }: { tour: Tour }) {
                   <span className="text-gray-600">{t.booking.phone}</span>
                   <span className="font-medium text-gray-900">{phone}</span>
                 </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-gray-600 flex-shrink-0">{t.booking.pickupLocation}</span>
+                  <span className="font-medium text-gray-900 text-right break-words min-w-0">{pickup.trim()}</span>
+                </div>
               </div>
+              <p className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                <Clock size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                {t.booking.pickupNote}
+              </p>
             </div>
 
             {paymentError && (

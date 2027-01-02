@@ -179,6 +179,9 @@ export const es: typeof en = {
     countryPlaceholder: "Selecciona tu pais",
     phone: "Numero de Telefono",
     phonePlaceholder: "+506 8888 8888",
+    pickupLocation: "Lugar de Recogida",
+    pickupPlaceholder: "Hotel, Airbnb o direccion en La Fortuna",
+    pickupNote: "Te contactaremos para confirmar la hora de recogida. Mantente pendiente de tu WhatsApp y correo.",
     payNow: "Pagar Ahora",
     processing: "Procesando...",
     paymentError: "Hubo un error al procesar tu pago. Por favor intenta de nuevo.",
@@ -221,7 +224,7 @@ export const es: typeof en = {
     country: "Pais",
     whatNext: "Que Sigue?",
     step1: "Recibiras un correo de confirmacion con todos los detalles.",
-    step2: "Te recogeremos en tu hotel a la hora programada.",
+    step2: "Te contactaremos por WhatsApp o correo para confirmar la hora de recogida. Mantente pendiente de tu telefono.",
     step3: "Trae ropa comoda, repelente de insectos y tu sentido de aventura!",
     questions: "Tienes preguntas? Contactanos:",
     backToHome: "Volver al Inicio",
@@ -232,6 +235,7 @@ export const es: typeof en = {
     paymentFailedMsg: "Tu pago no fue completado. Por favor intenta de nuevo o contactanos para asistencia.",
     tryAgain: "Intentar de Nuevo",
     orderNumber: "Numero de Orden",
+    pickup: "Recogida",
   },
 
   // Contact section / page

@@ -17,6 +17,7 @@ function signData(data: string, secret: string): string {
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 3;
 const RATE_WINDOW_MS = 60_000;
+const MAX_PICKUP_LENGTH = 200;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -59,6 +60,12 @@ export async function POST(request: Request) {
       phone,
       locale,
     } = body;
+    // Optional here so a page loaded before the field existed can still book;
+    // the form itself requires it.
+    const pickupLocation =
+      typeof body.pickupLocation === "string"
+        ? body.pickupLocation.trim().slice(0, MAX_PICKUP_LENGTH)
+        : "";
 
     // Input validation
     if (!tourSlug || !date || !time || !firstName || !lastName || !email) {
@@ -146,6 +153,7 @@ export async function POST(request: Request) {
       email,
       country: country || "",
       phone: phone || "",
+      pickupLocation,
       locale: locale === "es" ? "es" : "en",
       pricePerAdult,
       pricePerChild,

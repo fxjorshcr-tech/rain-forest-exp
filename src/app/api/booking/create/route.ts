@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getTourBySlug } from "@/data/tours";
+import { CHECKOUT_GRACE_MINUTES, isDepartureBookable } from "@/lib/bookingTime";
 
 const TILOPAY_BASE_URL = "https://app.tilopay.com/api/v1/";
 const ALLOWED_ORIGINS = [
@@ -16,6 +17,7 @@ function signData(data: string, secret: string): string {
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 3;
 const RATE_WINDOW_MS = 60_000;
+const MAX_PICKUP_LENGTH = 200;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -58,11 +60,34 @@ export async function POST(request: Request) {
       phone,
       locale,
     } = body;
+    // Optional here so a page loaded before the field existed can still book;
+    // the form itself requires it.
+    const pickupLocation =
+      typeof body.pickupLocation === "string"
+        ? body.pickupLocation.trim().slice(0, MAX_PICKUP_LENGTH)
+        : "";
 
     // Input validation
     if (!tourSlug || !date || !time || !firstName || !lastName || !email) {
       return NextResponse.json(
         { error: "Missing required booking fields" },
+        { status: 400 }
+      );
+    }
+
+    // The form already hides departures that are past or about to start; this
+    // covers stale pages and requests that don't come from the form.
+    if (
+      typeof date !== "string" ||
+      typeof time !== "string" ||
+      !isDepartureBookable(date, time, new Date(), CHECKOUT_GRACE_MINUTES)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This departure can no longer be booked online. Please choose another date or time, or message us on WhatsApp.",
+          code: "departure_closed",
+        },
         { status: 400 }
       );
     }
@@ -128,6 +153,7 @@ export async function POST(request: Request) {
       email,
       country: country || "",
       phone: phone || "",
+      pickupLocation,
       locale: locale === "es" ? "es" : "en",
       pricePerAdult,
       pricePerChild,
